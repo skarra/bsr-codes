@@ -202,13 +202,6 @@ body {
   color: var(--text-muted);
 }
 
-.badge.is-custom {
-  background: var(--accent-soft);
-  border-color: var(--accent);
-  color: var(--accent);
-  font-weight: 500;
-}
-
 /* Buttons */
 .btn {
   display: inline-flex;
@@ -1010,102 +1003,6 @@ tbody th {
   flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem;
-}
-
-/* Dropzone in Update Dialog */
-.dialog-lead {
-  margin-block: 0 1rem;
-  font-size: 0.9rem;
-  color: var(--text-muted);
-}
-
-.dropzone {
-  position: relative;
-  border: 2px dashed var(--border-strong);
-  border-radius: var(--radius);
-  padding: 1.5rem 1rem;
-  text-align: center;
-  background: var(--surface-subtle);
-  transition: border-color 120ms ease, background-color 120ms ease;
-}
-
-.dropzone.is-dragover {
-  border-color: var(--accent);
-  background: var(--accent-soft);
-}
-
-.dropzone-label {
-  display: block;
-  cursor: pointer;
-  font-size: 0.9rem;
-}
-
-.dropzone input[type="file"] {
-  display: block;
-  margin: 0.85rem auto 0;
-  max-inline-size: 100%;
-  font: inherit;
-  font-size: 0.875rem;
-}
-
-.save-local-field {
-  margin-block-start: 0.9rem;
-}
-
-.update-status {
-  margin-block-start: 0.9rem;
-  padding: 0.65rem 0.85rem;
-  border-radius: var(--radius-sm);
-  font-size: 0.875rem;
-  background: var(--surface-subtle);
-  border: 1px solid var(--border);
-}
-
-.update-status.is-error {
-  background: var(--danger-bg);
-  border-color: var(--danger);
-  color: var(--danger);
-}
-
-.update-status.is-success {
-  border-color: var(--success);
-  color: var(--success);
-}
-
-.update-actions-row {
-  margin-block-start: 1rem;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.6rem;
-}
-
-.deploy-help {
-  margin-block-start: 1.25rem;
-  padding-block-start: 1rem;
-  border-block-start: 1px solid var(--border);
-  font-size: 0.875rem;
-  color: var(--text-muted);
-}
-
-.deploy-help summary {
-  cursor: pointer;
-  font-weight: 600;
-  color: var(--text);
-}
-
-.deploy-help pre {
-  margin: 0.6rem 0;
-  padding: 0.65rem 0.85rem;
-  border-radius: var(--radius-sm);
-  background: var(--surface-subtle);
-  border: 1px solid var(--border);
-  overflow-x: auto;
-  color: var(--text);
-}
-
-.deploy-help code {
-  font-family: var(--font-mono);
-  font-size: 0.8125rem;
 }
 
 @media (max-width: 640px) {

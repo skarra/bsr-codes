@@ -20,12 +20,6 @@
       </div>
       <div class="header-actions">
         <span id="dataset-badge" class="badge" title="Loaded dataset summary">Loading dataset…</span>
-        <button type="button" id="open-update-btn" class="btn btn-secondary">
-          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none">
-            <path d="M8 2.5v7M5.25 5.25L8 2.5l2.75 2.75M2.5 11v1.5a1 1 0 0 0 1 1h9a1 1 0 0 0 1-1V11" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-          </svg>
-          Update Data
-        </button>
       </div>
     </div>
   </header>
@@ -38,7 +32,6 @@
 
     <div id="load-error" class="alert-error" role="alert" hidden>
       <p id="load-error-text"></p>
-      <button type="button" id="error-open-update-btn" class="btn btn-primary">Load local bnk_pay_dir.txt</button>
     </div>
 
     <search class="search-panel">
@@ -279,52 +272,6 @@
     <div class="dialog-footer">
       <button type="button" id="detail-copy-all" class="btn btn-secondary">Copy Summary</button>
       <button type="button" class="btn btn-primary" data-close="detail-dialog">Done</button>
-    </div>
-  </dialog>
-
-  <!-- Update / Refresh Source File Modal -->
-  <dialog id="update-dialog" class="modal-dialog" aria-labelledby="update-title">
-    <div class="dialog-header">
-      <h2 id="update-title">Update / Refresh Source File</h2>
-      <button type="button" class="btn-icon close-dialog" data-close="update-dialog" aria-label="Close update dialog">&times;</button>
-    </div>
-    <div class="dialog-body">
-      <p class="dialog-lead">
-        Drop a fresh RBI <code>bnk_pay_dir.txt</code> (or <code>.txt.gz</code>) file below to index and search it immediately in your browser.
-      </p>
-
-      <div id="dropzone" class="dropzone">
-        <label for="file-input" class="dropzone-label">
-          <strong>Choose a file</strong> or drag and drop <code>bnk_pay_dir.txt</code> / <code>.txt.gz</code> here
-        </label>
-        <input type="file" id="file-input" accept=".txt,.gz,text/plain,application/gzip">
-      </div>
-
-      <div class="checkbox-field save-local-field">
-        <input type="checkbox" id="persist-local" checked>
-        <label for="persist-local">Save in this browser (IndexedDB) across reloads</label>
-      </div>
-
-      <div id="update-status" class="update-status" hidden></div>
-
-      <div class="update-actions-row">
-        <button type="button" id="download-gz-btn" class="btn btn-secondary" hidden>
-          Download compressed bnk_pay_dir.txt.gz
-        </button>
-        <button type="button" id="revert-hosted-btn" class="btn btn-ghost" hidden>
-          Revert to hosted file
-        </button>
-      </div>
-
-      <details class="deploy-help">
-        <summary>How to update the hosted copy permanently</summary>
-        <p>Replace <code>data/bnk_pay_dir.txt.gz</code> on your static host (e.g. <code>karra.foo</code>) using either the download button above or:</p>
-        <pre><code>gzip -9 -c bnk_pay_dir.txt &gt; data/bnk_pay_dir.txt.gz</code></pre>
-        <p>Alternatively, delete <code>data/bnk_pay_dir.txt.gz</code> and place the uncompressed <code>bnk_pay_dir.txt</code> in <code>data/</code>; the page automatically falls back to it.</p>
-      </details>
-    </div>
-    <div class="dialog-footer">
-      <button type="button" class="btn btn-primary" data-close="update-dialog">Close</button>
     </div>
   </dialog>
 </body>

@@ -3,11 +3,6 @@
 // Dedicated Web Worker: loads, decompresses, parses, indexes, searches, and exports
 // the RBI / CPAO Bank Payment Directory (bnk_pay_dir.txt / .txt.gz) without blocking UI.
 
-const DB_NAME = 'bsr-directory-db';
-const DB_VERSION = 1;
-const STORE_NAME = 'datasets';
-const CUSTOM_KEY = 'custom';
-
 const STATE_ALIASES = {
   'TELENGANA': ' telangana',
   'ORISSA': ' odisha',
@@ -43,71 +38,6 @@ let cachedMatches = new Int32Array(0);
 let cachedSortKey = '';
 let cachedSorted = new Int32Array(0);
 
-function openDb() {
-  return new Promise((resolve, reject) => {
-    if (typeof indexedDB === 'undefined') {
-      resolve(null);
-      return;
-    }
-    const req = indexedDB.open(DB_NAME, DB_VERSION);
-    req.onupgradeneeded = () => {
-      const db = req.result;
-      if (!db.objectStoreNames.contains(STORE_NAME)) {
-        db.createObjectStore(STORE_NAME);
-      }
-    };
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error);
-  });
-}
-
-async function idbGetCustom() {
-  try {
-    const db = await openDb();
-    if (!db) return null;
-    return await new Promise((resolve, reject) => {
-      const tx = db.transaction(STORE_NAME, 'readonly');
-      const req = tx.objectStore(STORE_NAME).get(CUSTOM_KEY);
-      req.onsuccess = () => resolve(req.result || null);
-      req.onerror = () => reject(req.error);
-    });
-  } catch {
-    return null;
-  }
-}
-
-async function idbSaveCustom(record) {
-  try {
-    const db = await openDb();
-    if (!db) return false;
-    await new Promise((resolve, reject) => {
-      const tx = db.transaction(STORE_NAME, 'readwrite');
-      tx.objectStore(STORE_NAME).put(record, CUSTOM_KEY);
-      tx.oncomplete = () => resolve();
-      tx.onerror = () => reject(tx.error);
-    });
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-async function idbDeleteCustom() {
-  try {
-    const db = await openDb();
-    if (!db) return false;
-    await new Promise((resolve, reject) => {
-      const tx = db.transaction(STORE_NAME, 'readwrite');
-      tx.objectStore(STORE_NAME).delete(CUSTOM_KEY);
-      tx.oncomplete = () => resolve();
-      tx.onerror = () => reject(tx.error);
-    });
-    return true;
-  } catch {
-    return false;
-  }
-}
-
 function isGzipBytes(bytes) {
   return bytes.length >= 2 && bytes[0] === 0x1f && bytes[1] === 0x8b;
 }
@@ -116,26 +46,13 @@ async function decodeBufferToText(buffer) {
   const bytes = new Uint8Array(buffer);
   if (isGzipBytes(bytes)) {
     if (typeof DecompressionStream === 'undefined') {
-      throw new Error('This browser does not support DecompressionStream("gzip"). Load an uncompressed bnk_pay_dir.txt file instead.');
+      throw new Error('This browser does not support DecompressionStream("gzip"). Serve an uncompressed bnk_pay_dir.txt instead.');
     }
     const ds = new DecompressionStream('gzip');
     const stream = new Blob([bytes]).stream().pipeThrough(ds);
     return await new Response(stream).text();
   }
   return new TextDecoder('utf-8').decode(bytes);
-}
-
-async function compressBufferToGzip(buffer) {
-  const bytes = new Uint8Array(buffer);
-  if (isGzipBytes(bytes)) {
-    return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
-  }
-  if (typeof CompressionStream === 'undefined') {
-    throw new Error('This browser does not support CompressionStream("gzip").');
-  }
-  const cs = new CompressionStream('gzip');
-  const stream = new Blob([bytes]).stream().pipeThrough(cs);
-  return await new Response(stream).arrayBuffer();
 }
 
 function cleanField(raw) {
@@ -754,8 +671,7 @@ async function fetchHostedBuffer() {
       return {
         buffer,
         sourceName: url.split('/').pop(),
-        lastModified,
-        isCustom: false
+        lastModified
       };
     } catch (err) {
       lastErr = err;
@@ -782,8 +698,7 @@ async function loadFromBuffer(buffer, meta) {
     facets: parsed.facets,
     sourceName: meta.sourceName,
     sourceSize: buffer.byteLength,
-    lastModified: meta.lastModified || '',
-    isCustom: Boolean(meta.isCustom)
+    lastModified: meta.lastModified || ''
   };
 }
 
@@ -791,64 +706,9 @@ self.addEventListener('message', async (event) => {
   const { id, type, payload } = event.data;
   try {
     if (type === 'init') {
-      const custom = await idbGetCustom();
-      if (custom && custom.buffer) {
-        try {
-          const info = await loadFromBuffer(custom.buffer, {
-            sourceName: custom.name || 'Custom bnk_pay_dir.txt',
-            lastModified: custom.savedAt || '',
-            isCustom: true
-          });
-          self.postMessage({ id, ok: true, result: info });
-          return;
-        } catch {
-          await idbDeleteCustom();
-        }
-      }
       const hosted = await fetchHostedBuffer();
       const info = await loadFromBuffer(hosted.buffer, hosted);
       self.postMessage({ id, ok: true, result: info });
-      return;
-    }
-
-    if (type === 'loadCustom') {
-      const { buffer, name, persist } = payload;
-      const copyForSave = persist ? buffer.slice(0) : null;
-      const savedAt = new Date().toISOString();
-      const info = await loadFromBuffer(buffer, {
-        sourceName: name || 'bnk_pay_dir.txt',
-        lastModified: savedAt,
-        isCustom: true
-      });
-      if (persist && copyForSave) {
-        let storeBuffer = copyForSave;
-        try {
-          // Compress before saving to IndexedDB so it only uses ~3 MB of quota
-          storeBuffer = await compressBufferToGzip(copyForSave);
-        } catch {
-          // Fall back to storing raw buffer
-        }
-        await idbSaveCustom({
-          buffer: storeBuffer,
-          name: info.sourceName,
-          savedAt
-        });
-      }
-      self.postMessage({ id, ok: true, result: info });
-      return;
-    }
-
-    if (type === 'resetToHosted') {
-      await idbDeleteCustom();
-      const hosted = await fetchHostedBuffer();
-      const info = await loadFromBuffer(hosted.buffer, hosted);
-      self.postMessage({ id, ok: true, result: info });
-      return;
-    }
-
-    if (type === 'compressFile') {
-      const gzBuffer = await compressBufferToGzip(payload.buffer);
-      self.postMessage({ id, ok: true, result: { buffer: gzBuffer } }, [gzBuffer]);
       return;
     }
 

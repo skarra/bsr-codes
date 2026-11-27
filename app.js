@@ -32,8 +32,6 @@ const el = {
   loadingText: document.getElementById('loading-text'),
   loadError: document.getElementById('load-error'),
   loadErrorText: document.getElementById('load-error-text'),
-  errorOpenUpdateBtn: document.getElementById('error-open-update-btn'),
-  openUpdateBtn: document.getElementById('open-update-btn'),
   searchForm: document.getElementById('search-form'),
   q: document.getElementById('q'),
   bank: document.getElementById('f-bank'),
@@ -73,14 +71,7 @@ const el = {
   detailDialog: document.getElementById('detail-dialog'),
   detailTitle: document.getElementById('detail-title'),
   detailBody: document.getElementById('detail-body'),
-  detailCopyAll: document.getElementById('detail-copy-all'),
-  updateDialog: document.getElementById('update-dialog'),
-  dropzone: document.getElementById('dropzone'),
-  fileInput: document.getElementById('file-input'),
-  persistLocal: document.getElementById('persist-local'),
-  updateStatus: document.getElementById('update-status'),
-  downloadGzBtn: document.getElementById('download-gz-btn'),
-  revertHostedBtn: document.getElementById('revert-hosted-btn')
+  detailCopyAll: document.getElementById('detail-copy-all')
 };
 
 const numberFmt = new Intl.NumberFormat('en-IN');
@@ -88,7 +79,6 @@ const numberFmt = new Intl.NumberFormat('en-IN');
 const state = {
   ready: false,
   totalRecords: 0,
-  isCustom: false,
   sourceName: '',
   q: '',
   bank: '',
@@ -114,7 +104,6 @@ let latestQuerySeq = 0;
 let debounceTimer = null;
 let announceTimer = null;
 let currentDetailRow = null;
-let lastUploadedBuffer = null;
 
 function announce(message, delay = 250) {
   clearTimeout(announceTimer);
@@ -248,18 +237,12 @@ function populateFacets(facets) {
 function updateDatasetMetadata(info) {
   state.ready = true;
   state.totalRecords = info.count;
-  state.isCustom = info.isCustom;
   state.sourceName = info.sourceName;
 
   el.loadingPanel.hidden = true;
   el.loadError.hidden = true;
 
-  const badgeText = `${numberFmt.format(info.count)} branches · ${info.facets.banks.length} banks` +
-    (info.isCustom ? ' · Local file' : '');
-  el.datasetBadge.textContent = badgeText;
-  el.datasetBadge.classList.toggle('is-custom', info.isCustom);
-
-  el.revertHostedBtn.hidden = !info.isCustom;
+  el.datasetBadge.textContent = `${numberFmt.format(info.count)} branches · ${info.facets.banks.length} banks`;
 
   const sizeInfo = info.sourceSize ? ` (${formatBytes(info.sourceSize)})` : '';
   const parseInfo = info.parseMs ? ` indexed in ${Math.round(info.parseMs)} ms` : '';
@@ -621,68 +604,6 @@ async function openDetailDialog(rowIndex) {
   el.detailDialog.showModal();
 }
 
-function setUpdateStatus(message, kind = '') {
-  el.updateStatus.hidden = !message;
-  el.updateStatus.textContent = message;
-  el.updateStatus.className = `update-status${kind ? ` is-${kind}` : ''}`;
-}
-
-async function handleUploadedFile(file) {
-  if (!file) return;
-  setUpdateStatus(`Reading and indexing ${file.name} (${formatBytes(file.size)})…`);
-  try {
-    const buffer = await file.arrayBuffer();
-    lastUploadedBuffer = buffer.slice(0);
-    const info = await callWorker(
-      'loadCustom',
-      {
-        buffer,
-        name: file.name,
-        persist: el.persistLocal.checked
-      },
-      [buffer]
-    );
-    populateFacets(info.facets);
-    updateDatasetMetadata(info);
-    state.page = 1;
-    await runQuery({ announceMessage: `Loaded ${numberFmt.format(info.count)} branches from ${file.name}` });
-
-    setUpdateStatus(
-      `Loaded ${numberFmt.format(info.count)} branches from ${file.name} in ${Math.round(info.parseMs)} ms.`,
-      'success'
-    );
-    el.downloadGzBtn.hidden = false;
-  } catch (err) {
-    lastUploadedBuffer = null;
-    el.downloadGzBtn.hidden = true;
-    setUpdateStatus(`Failed to load file: ${err.message}`, 'error');
-  }
-}
-
-async function downloadCompressedGz() {
-  if (!lastUploadedBuffer) return;
-  el.downloadGzBtn.disabled = true;
-  const orig = el.downloadGzBtn.textContent;
-  el.downloadGzBtn.textContent = 'Compressing…';
-  try {
-    const copy = lastUploadedBuffer.slice(0);
-    const { buffer } = await callWorker('compressFile', { buffer: copy }, [copy]);
-    const blob = new Blob([buffer], { type: 'application/gzip' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'bnk_pay_dir.txt.gz';
-    a.click();
-    URL.revokeObjectURL(url);
-    setUpdateStatus(`Downloaded bnk_pay_dir.txt.gz (${formatBytes(buffer.byteLength)}).`, 'success');
-  } catch (err) {
-    setUpdateStatus(`Compression failed: ${err.message}`, 'error');
-  } finally {
-    el.downloadGzBtn.disabled = false;
-    el.downloadGzBtn.textContent = orig;
-  }
-}
-
 async function exportFilteredCsv() {
   el.exportCsvBtn.disabled = true;
   const orig = el.exportCsvBtn.textContent;
@@ -837,7 +758,7 @@ function wireEvents() {
   // Global keyboard shortcuts
   document.addEventListener('keydown', (e) => {
     if (e.isComposing) return;
-    if (el.detailDialog.open || el.updateDialog.open) return;
+    if (el.detailDialog.open) return;
 
     if (e.key === '/' && !e.metaKey && !e.ctrlKey && !e.altKey) {
       const tag = document.activeElement?.tagName;
@@ -862,11 +783,9 @@ function wireEvents() {
     });
   }
 
-  for (const dlg of [el.detailDialog, el.updateDialog]) {
-    dlg.addEventListener('click', (e) => {
-      if (e.target === dlg) dlg.close();
-    });
-  }
+  el.detailDialog.addEventListener('click', (e) => {
+    if (e.target === el.detailDialog) el.detailDialog.close();
+  });
 
   // Detail modal copy summary
   el.detailCopyAll.addEventListener('click', () => {
@@ -885,53 +804,6 @@ function wireEvents() {
     ];
     if (r.remarks) lines.push(`Remarks: ${r.remarks}`);
     copyText(lines.join('\n'), el.detailCopyAll, 'branch summary');
-  });
-
-  // Update Data modal
-  const openUpdate = () => {
-    setUpdateStatus('');
-    el.updateDialog.showModal();
-  };
-  el.openUpdateBtn.addEventListener('click', openUpdate);
-  el.errorOpenUpdateBtn.addEventListener('click', openUpdate);
-
-  el.fileInput.addEventListener('change', () => {
-    const file = el.fileInput.files?.[0];
-    if (file) handleUploadedFile(file);
-  });
-
-  el.dropzone.addEventListener('dragover', (e) => {
-    e.preventDefault();
-    el.dropzone.classList.add('is-dragover');
-  });
-
-  el.dropzone.addEventListener('dragleave', () => {
-    el.dropzone.classList.remove('is-dragover');
-  });
-
-  el.dropzone.addEventListener('drop', (e) => {
-    e.preventDefault();
-    el.dropzone.classList.remove('is-dragover');
-    const file = e.dataTransfer?.files?.[0];
-    if (file) handleUploadedFile(file);
-  });
-
-  el.downloadGzBtn.addEventListener('click', downloadCompressedGz);
-
-  el.revertHostedBtn.addEventListener('click', async () => {
-    setUpdateStatus('Reloading hosted dataset…');
-    try {
-      const info = await callWorker('resetToHosted');
-      lastUploadedBuffer = null;
-      el.downloadGzBtn.hidden = true;
-      populateFacets(info.facets);
-      updateDatasetMetadata(info);
-      state.page = 1;
-      await runQuery({ announceMessage: 'Reverted to hosted dataset' });
-      setUpdateStatus(`Reverted to hosted ${info.sourceName} (${numberFmt.format(info.count)} branches).`, 'success');
-    } catch (err) {
-      setUpdateStatus(`Could not reload hosted dataset: ${err.message}`, 'error');
-    }
   });
 }
 
@@ -958,8 +830,8 @@ async function init() {
   } catch (err) {
     const isFileProtocol = window.location.protocol === 'file:';
     const hint = isFileProtocol
-      ? 'Browsers block automatic fetch() over file://. Serve this folder with a static server (e.g. python3 -m http.server) or click "Load local bnk_pay_dir.txt" to open the file directly.'
-      : `Could not load hosted BSR file (${err.message}). You can still load a local bnk_pay_dir.txt file directly.`;
+      ? 'Browsers block automatic fetch() over file://. Serve this folder with a static HTTP server (e.g. python3 -m http.server).'
+      : `Could not load hosted BSR data file (${err.message}).`;
     showLoadError(hint);
   }
 }
