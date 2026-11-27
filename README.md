@@ -2,6 +2,20 @@
 
 A fast, zero-dependency, static web app for searching the RBI / CPAO Indian Bank Paying Branch Directory (`bnk_pay_dir.txt`).
 
+## Context
+
+I got tired of looking up BSR codes, which I need to do once a year or
+two. The Reserve Bank of India (RBI) is the sole issuing authority for
+Basic Statistical Return (BSR) codes, but does not provide a public
+search tool. The CPAO (Ministry of Finance, Government of India) does
+have an official, regularly updated <a
+[BSR Code Directory](https://cpao.nic.in/Ministry/BSR.php). The problem is the website sort of sucks. Luckily I
+managed to get a one time dump of the whole list on 26 November 2026,
+and naturally proceeded to vibe code this interface up.
+
+This entire page was one-shotted in Google Antigravity using Gemini 4
+Neon High. You are currently viewing the generated source. This is also hosted at [https://karra.foo/bsr-codes](https://karra.foo/bsr-codes)
+
 ## Features
 
 - **Search by any field:** Quick multi-word search across all fields plus dedicated filters for **BSR Code**, **IFSC Code**, **Bank**, **State / UT**, **District**, **City / Town**, **PIN Code**, **Address / Branch**, **CPPC / Link BSR**, and **Remarks**.
@@ -20,9 +34,9 @@ python3 -m http.server 8000
 
 Then open <http://localhost:8000>.
 
-## Deploying to `https://karra.foo`
+## Deploying to any website
 
-All asset and data URLs are relative (`./styles.css`, `./app.js`, `./worker.js`, `./data/bnk_pay_dir.txt.gz`), so you can copy these files directly to any static host—either at the domain root or a subpath such as `https://karra.foo/bsr/`:
+All asset and data URLs are relative (`./styles.css`, `./app.js`, `./worker.js`, `./data/bnk_pay_dir.txt.gz`), so you can copy these files directly to any static host—either at the domain root or a subpath such as `https://your.foo/bsr/`:
 
 ```text
 index.html
