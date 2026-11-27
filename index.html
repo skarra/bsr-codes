@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="Fast, offline-capable search for Indian Bank BSR codes, IFSC codes, CPPC link codes, PIN codes, and branch addresses from the RBI paying branch directory.">
+  <title>Indian Bank BSR Code Directory</title>
+  <link rel="stylesheet" href="./styles.css">
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <a href="#main-content" class="skip-link visually-hidden">Skip to search</a>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <div class="brand">
+        <h1>BSR Code Directory</h1>
+        <p class="subtitle">Fast local search over the RBI / CPAO Indian Bank paying branch directory</p>
+      </div>
+      <div class="header-actions">
+        <span id="dataset-badge" class="badge" title="Loaded dataset summary">Loading dataset…</span>
+        <button type="button" id="open-update-btn" class="btn btn-secondary">
+          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none">
+            <path d="M8 2.5v7M5.25 5.25L8 2.5l2.75 2.75M2.5 11v1.5a1 1 0 0 0 1 1h9a1 1 0 0 0 1-1V11" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          Update Data
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main-content" class="container" tabindex="-1">
+    <section id="loading-panel" class="loading-panel" aria-label="Dataset loading">
+      <p id="loading-text">Loading and indexing BSR directory…</p>
+      <progress id="loading-progress" aria-label="Loading BSR directory"></progress>
+    </section>
+
+    <div id="load-error" class="alert-error" role="alert" hidden>
+      <p id="load-error-text"></p>
+      <button type="button" id="error-open-update-btn" class="btn btn-primary">Load local bnk_pay_dir.txt</button>
+    </div>
+
+    <search class="search-panel">
+      <form id="search-form" action="./" method="GET">
+        <div class="quick-search-row">
+          <div class="field quick-field">
+            <label for="q">Quick search across all fields</label>
+            <div class="input-wrap">
+              <svg class="input-icon" aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none">
+                <circle cx="9" cy="9" r="6" stroke="currentColor" stroke-width="1.75"/>
+                <path d="M13.5 13.5L17.5 17.5" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/>
+              </svg>
+              <input
+                type="search"
+                id="q"
+                name="q"
+                placeholder="Search BSR, IFSC, bank (e.g. SBI, HDFC), city, PIN, address, CPPC, or remarks…"
+                autocomplete="off"
+                autocorrect="off"
+                autocapitalize="none"
+                spellcheck="false"
+                enterkeyhint="search"
+                aria-describedby="q-hint"
+              >
+              <kbd class="kbd-hint" aria-hidden="true">/</kbd>
+            </div>
+            <p id="q-hint" class="hint">
+              Space-separated words all match (AND). Press <kbd>/</kbd> to focus, <kbd>Esc</kbd> to clear.
+              Examples:
+              <button type="button" class="example-chip" data-example="6361828">6361828</button>
+              <button type="button" class="example-chip" data-example="UTIB0001898">UTIB0001898</button>
+              <button type="button" class="example-chip" data-example="hdfc indiranagar">hdfc indiranagar</button>
+              <button type="button" class="example-chip" data-example="sbi 500034">sbi 500034</button>
+            </p>
+          </div>
+          <div class="quick-actions">
+            <button type="button" id="toggle-filters-btn" class="btn btn-secondary" aria-expanded="true" aria-controls="feature-filters">
+              Field Filters
+            </button>
+            <button type="button" id="clear-all-btn" class="btn btn-ghost">Reset</button>
+          </div>
+        </div>
+
+        <fieldset id="feature-filters" class="filters-fieldset">
+          <legend class="visually-hidden">Filter by specific directory fields</legend>
+          <div class="filters-grid">
+            <div class="field">
+              <label for="f-bank">Bank</label>
+              <select id="f-bank" name="bank">
+                <option value="">All banks</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label for="f-state">State / UT</label>
+              <select id="f-state" name="state">
+                <option value="">All states</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label for="f-bsr">BSR Code</label>
+              <input type="text" id="f-bsr" name="bsr" placeholder="e.g. 6361828" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="search">
+            </div>
+
+            <div class="field">
+              <label for="f-ifsc">IFSC Code</label>
+              <input type="text" id="f-ifsc" name="ifsc" placeholder="e.g. UTIB0001898" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="search">
+            </div>
+
+            <div class="field">
+              <label for="f-pin">PIN Code</label>
+              <input type="text" id="f-pin" name="pin" inputmode="numeric" placeholder="e.g. 560034" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="search">
+            </div>
+
+            <div class="field">
+              <label for="f-city">City / Town</label>
+              <input type="text" id="f-city" name="city" placeholder="e.g. Port Blair" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search">
+            </div>
+
+            <div class="field">
+              <label for="f-district">District</label>
+              <input type="text" id="f-district" name="district" list="district-list" placeholder="e.g. Hyderabad" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search">
+              <datalist id="district-list"></datalist>
+            </div>
+
+            <div class="field">
+              <label for="f-address">Address / Branch</label>
+              <input type="text" id="f-address" name="address" placeholder="Street, locality, building…" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search">
+            </div>
+
+            <div class="field">
+              <label for="f-cppc">CPPC / Link BSR</label>
+              <input type="text" id="f-cppc" name="cppc" list="cppc-list" placeholder="e.g. 6360002" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="search">
+              <datalist id="cppc-list"></datalist>
+            </div>
+
+            <div class="field">
+              <label for="f-remarks">Remarks</label>
+              <input type="text" id="f-remarks" name="remarks" placeholder="e.g. 2025, email" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search">
+            </div>
+          </div>
+
+          <div class="filters-footer">
+            <div class="checkbox-field">
+              <input type="checkbox" id="f-has-remarks" name="hasRemarks" value="1">
+              <label for="f-has-remarks">Only branches with remarks</label>
+            </div>
+            <div id="active-chips" class="active-chips" aria-label="Active filters"></div>
+          </div>
+        </fieldset>
+      </form>
+    </search>
+
+    <section class="results-section" aria-label="Search results">
+      <div class="results-toolbar">
+        <div class="results-meta">
+          <strong id="match-summary">0 branches</strong>
+          <span id="latency-badge" class="muted"></span>
+        </div>
+
+        <div class="toolbar-controls">
+          <div class="inline-select">
+            <label for="page-size">Rows</label>
+            <select id="page-size" name="pageSize">
+              <option value="50" selected>50</option>
+              <option value="100">100</option>
+              <option value="250">250</option>
+            </select>
+          </div>
+          <button type="button" id="export-csv-btn" class="btn btn-secondary btn-sm" disabled>
+            Export CSV
+          </button>
+        </div>
+      </div>
+
+      <div tabindex="0" role="region" aria-labelledby="results-caption" class="table-wrapper">
+        <table id="results-table">
+          <caption id="results-caption" class="visually-hidden">Indian Bank BSR code search results</caption>
+          <thead>
+            <tr>
+              <th scope="col" data-sort="bsr">
+                <button type="button" commandfor="results-table" command="--sort" data-sort="bsr">
+                  <span>BSR Code</span>
+                  <span class="sort-icon" aria-hidden="true"></span>
+                </button>
+              </th>
+              <th scope="col" data-sort="bank">
+                <button type="button" commandfor="results-table" command="--sort" data-sort="bank">
+                  <span>Bank</span>
+                  <span class="sort-icon" aria-hidden="true"></span>
+                </button>
+              </th>
+              <th scope="col" data-sort="ifsc">
+                <button type="button" commandfor="results-table" command="--sort" data-sort="ifsc">
+                  <span>IFSC</span>
+                  <span class="sort-icon" aria-hidden="true"></span>
+                </button>
+              </th>
+              <th scope="col" data-sort="city">
+                <button type="button" commandfor="results-table" command="--sort" data-sort="city">
+                  <span>City</span>
+                  <span class="sort-icon" aria-hidden="true"></span>
+                </button>
+              </th>
+              <th scope="col" data-sort="district">
+                <button type="button" commandfor="results-table" command="--sort" data-sort="district">
+                  <span>District</span>
+                  <span class="sort-icon" aria-hidden="true"></span>
+                </button>
+              </th>
+              <th scope="col" data-sort="state">
+                <button type="button" commandfor="results-table" command="--sort" data-sort="state">
+                  <span>State</span>
+                  <span class="sort-icon" aria-hidden="true"></span>
+                </button>
+              </th>
+              <th scope="col" data-sort="pin">
+                <button type="button" commandfor="results-table" command="--sort" data-sort="pin">
+                  <span>PIN</span>
+                  <span class="sort-icon" aria-hidden="true"></span>
+                </button>
+              </th>
+              <th scope="col">Address</th>
+              <th scope="col" data-sort="cppc">
+                <button type="button" commandfor="results-table" command="--sort" data-sort="cppc">
+                  <span>CPPC</span>
+                  <span class="sort-icon" aria-hidden="true"></span>
+                </button>
+              </th>
+              <th scope="col" data-sort="remarks">
+                <button type="button" commandfor="results-table" command="--sort" data-sort="remarks">
+                  <span>Remarks</span>
+                  <span class="sort-icon" aria-hidden="true"></span>
+                </button>
+              </th>
+            </tr>
+          </thead>
+          <tbody id="results-body"></tbody>
+        </table>
+      </div>
+
+      <div id="empty-state" class="empty-state" hidden>
+        <p>No matching bank branches found.</p>
+        <button type="button" id="empty-reset-btn" class="btn btn-secondary">Clear all filters</button>
+      </div>
+
+      <nav class="pagination" aria-label="Results pagination" id="pagination-bar" hidden>
+        <div class="pagination-info" id="pagination-info"></div>
+        <div class="pagination-buttons">
+          <button type="button" id="page-first" class="btn btn-secondary btn-sm">First</button>
+          <button type="button" id="page-prev" class="btn btn-secondary btn-sm">Previous</button>
+          <span class="page-indicator" id="page-indicator"></span>
+          <button type="button" id="page-next" class="btn btn-secondary btn-sm">Next</button>
+          <button type="button" id="page-last" class="btn btn-secondary btn-sm">Last</button>
+        </div>
+      </nav>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <p id="source-footer">Source: RBI / CPAO Paying Branch Directory (<code>bnk_pay_dir.txt</code>). Runs 100% locally in your browser.</p>
+      <p class="muted">Click any BSR or IFSC code to copy, or click <strong>Details</strong> for the full branch record.</p>
+    </div>
+  </footer>
+
+  <!-- Centralized polite live region for search counts, sorts, and copy confirmations -->
+  <div id="live-status" class="visually-hidden" role="status" aria-live="polite" aria-atomic="true"></div>
+
+  <!-- Branch Detail Modal -->
+  <dialog id="detail-dialog" class="modal-dialog" aria-labelledby="detail-title">
+    <div class="dialog-header">
+      <h2 id="detail-title">Branch Details</h2>
+      <button type="button" class="btn-icon close-dialog" data-close="detail-dialog" aria-label="Close branch details">&times;</button>
+    </div>
+    <div class="dialog-body" id="detail-body"></div>
+    <div class="dialog-footer">
+      <button type="button" id="detail-copy-all" class="btn btn-secondary">Copy Summary</button>
+      <button type="button" class="btn btn-primary" data-close="detail-dialog">Done</button>
+    </div>
+  </dialog>
+
+  <!-- Update / Refresh Source File Modal -->
+  <dialog id="update-dialog" class="modal-dialog" aria-labelledby="update-title">
+    <div class="dialog-header">
+      <h2 id="update-title">Update / Refresh Source File</h2>
+      <button type="button" class="btn-icon close-dialog" data-close="update-dialog" aria-label="Close update dialog">&times;</button>
+    </div>
+    <div class="dialog-body">
+      <p class="dialog-lead">
+        Drop a fresh RBI <code>bnk_pay_dir.txt</code> (or <code>.txt.gz</code>) file below to index and search it immediately in your browser.
+      </p>
+
+      <div id="dropzone" class="dropzone">
+        <label for="file-input" class="dropzone-label">
+          <strong>Choose a file</strong> or drag and drop <code>bnk_pay_dir.txt</code> / <code>.txt.gz</code> here
+        </label>
+        <input type="file" id="file-input" accept=".txt,.gz,text/plain,application/gzip">
+      </div>
+
+      <div class="checkbox-field save-local-field">
+        <input type="checkbox" id="persist-local" checked>
+        <label for="persist-local">Save in this browser (IndexedDB) across reloads</label>
+      </div>
+
+      <div id="update-status" class="update-status" hidden></div>
+
+      <div class="update-actions-row">
+        <button type="button" id="download-gz-btn" class="btn btn-secondary" hidden>
+          Download compressed bnk_pay_dir.txt.gz
+        </button>
+        <button type="button" id="revert-hosted-btn" class="btn btn-ghost" hidden>
+          Revert to hosted file
+        </button>
+      </div>
+
+      <details class="deploy-help">
+        <summary>How to update the hosted copy permanently</summary>
+        <p>Replace <code>data/bnk_pay_dir.txt.gz</code> on your static host (e.g. <code>karra.foo</code>) using either the download button above or:</p>
+        <pre><code>gzip -9 -c bnk_pay_dir.txt &gt; data/bnk_pay_dir.txt.gz</code></pre>
+        <p>Alternatively, delete <code>data/bnk_pay_dir.txt.gz</code> and place the uncompressed <code>bnk_pay_dir.txt</code> in <code>data/</code>; the page automatically falls back to it.</p>
+      </details>
+    </div>
+    <div class="dialog-footer">
+      <button type="button" class="btn btn-primary" data-close="update-dialog">Close</button>
+    </div>
+  </dialog>
+</body>
+</html>
